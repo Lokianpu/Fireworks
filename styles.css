@@ -22,6 +22,7 @@ body.chooser{display:flex;flex-direction:column;align-items:center;justify-conte
 .chooser-desc{max-width:460px;margin:0 0 12px;font-size:12px;line-height:1.7;color:var(--mute)}
 .chooser a{padding:14px 28px;border:1px solid rgba(246,238,228,.35);border-radius:999px;font:600 11px/1 "Figtree",system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:var(--ink);text-decoration:none;transition:background .2s ease,border-color .2s ease}
 .chooser a:hover,.chooser a:focus-visible{background:rgba(246,238,228,.08);border-color:rgba(246,238,228,.7)}
+.watermark{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));margin:0;font:600 13px/1 "Pixelify Sans",monospace;letter-spacing:.08em;color:rgba(246,238,228,.82);text-shadow:0 1px 8px rgba(0,0,0,.85);pointer-events:none;z-index:9999;display:block!important;visibility:visible!important;opacity:1!important}
 body.picker{overflow:auto;min-height:100%;padding:32px 20px 48px;background:radial-gradient(ellipse at top,#14102a 0%,#05060F 62%);touch-action:auto;user-select:auto;-webkit-user-select:auto}
 .pick-wrap{max-width:760px;margin:0 auto}
 .pick-back{display:inline-block;margin-bottom:24px;font:600 10px/1 "Figtree",system-ui,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:var(--mute);text-decoration:none}
