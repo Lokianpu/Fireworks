@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fireworks — Family &amp; Loved Ones</title>
+<meta name="description" content="Fireworks in the night sky for family and loved ones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Figtree:wght@400;600&display=block">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body class="locked">
+<canvas id="c"></canvas>
+<p class="msg" id="msg"></p>
+<div class="countdown" id="countdown"></div>
+<div class="gate" id="gate">
+  <div class="gate-count" id="gateCount"></div>
+  <div class="gate-text">Show starts at 12:00 AM, January 1, 2027</div>
+  <div class="gate-hint" id="gateHint">tap for sound</div>
+</div>
+<div class="sound-hint" id="soundHint">tap for sound</div>
+<script src="../songs.js"></script>
+<script>
+window.SHOW_CONFIG = {
+  type: "relatives",
+  hue: 45,
+  finale: "bloom",
+  captions: [
+    "Happy New Year!",
+    "Thank you for being a part of 2026",
+    "Wishing you love and happiness onwards",
+    "I love you all so much!"
+  ]
+};
+</script>
+<script src="../show.js"></script>
+</body>
+</html>

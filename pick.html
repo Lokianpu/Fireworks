@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Choose a song — Fireworks</title>
+<meta name="description" content="Pick a song for your New Year fireworks show.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Figtree:wght@400;600&display=block">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="picker">
+<main class="pick-wrap">
+  <a class="pick-back" href="./">← Back</a>
+  <h1 class="pick-title" id="pickTitle"></h1>
+  <p class="pick-sub">Pick a song. Play it first. Then select it to get your share link.</p>
+  <div class="song-list" id="songList"></div>
+  <section class="share" id="share" hidden>
+    <p class="share-label">Your link</p>
+    <div class="share-row">
+      <input class="share-link" id="shareLink" type="text" readonly aria-label="Share link">
+      <button class="btn primary" id="copyBtn" type="button">Copy link</button>
+    </div>
+    <a class="share-open" id="openLink" href="#" target="_blank" rel="noopener">Open link to preview</a>
+  </section>
+</main>
+<script src="songs.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const type = params.get("type") === "relatives" ? "relatives" : "couples";
+const labels = { couples: "Your couple", relatives: "Your family & loved ones" };
+const songs = (window.SONG_LIBRARY && SONG_LIBRARY[type]) || [];
+document.title = "Choose a song — " + labels[type];
+document.getElementById("pickTitle").textContent = "Choose a song for " + labels[type];
+const listEl = document.getElementById("songList");
+const shareEl = document.getElementById("share");
+const shareLink = document.getElementById("shareLink");
+const openLink = document.getElementById("openLink");
+const copyBtn = document.getElementById("copyBtn");
+const audio = new Audio();
+let playing = -1, selected = -1, playToken = 0;
+const cards = [];
+
+function stop(){
+  playToken++;
+  audio.pause(); audio.currentTime = 0;
+  if (playing >= 0) cards[playing].playBtn.textContent = "Play";
+  playing = -1;
+}
+audio.addEventListener("ended", () => { if (playing >= 0) cards[playing].playBtn.textContent = "Play"; playing = -1; });
+
+songs.forEach((song, i) => {
+  const card = document.createElement("article");
+  card.className = "song-card";
+  card.innerHTML = `
+    <p class="song-title"></p>
+    <div class="song-actions">
+      <button class="btn" type="button" data-act="play">Play</button>
+      <button class="btn" type="button" data-act="select">Select</button>
+    </div>`;
+  card.querySelector(".song-title").textContent = song.title;
+  const playBtn = card.querySelector('[data-act="play"]');
+  const selectBtn = card.querySelector('[data-act="select"]');
+  cards[i] = { card, playBtn, selectBtn };
+
+  playBtn.addEventListener("click", () => {
+    if (playing === i){ stop(); return; }
+    if (playing >= 0) cards[playing].playBtn.textContent = "Play";
+    const token = ++playToken;
+    const startAt = song.start || 0;
+    audio.src = new URL(type + "/" + song.file, location.href).href;
+    try { audio.currentTime = startAt; } catch (e) {}
+    audio.addEventListener("loadedmetadata", () => {
+      if (token !== playToken) return;
+      if (Math.abs(audio.currentTime - startAt) > .5) try { audio.currentTime = startAt; } catch (e) {}
+    }, { once: true });
+    playing = i;
+    playBtn.textContent = "Pause";
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { if (token === playToken){ playBtn.textContent = "Play"; playing = -1; } });
+  });
+
+  selectBtn.addEventListener("click", () => {
+    stop();
+    selected = i;
+    cards.forEach((c, j) => {
+      c.card.classList.toggle("selected", j === i);
+      c.selectBtn.textContent = j === i ? "Selected" : "Select";
+    });
+    const link = new URL(type + "/?song=" + (i + 1), location.href).href;
+    shareLink.value = link;
+    openLink.href = link;
+    shareEl.hidden = false;
+    shareEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  listEl.appendChild(card);
+});
+
+copyBtn.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(shareLink.value);
+  } catch (e) {
+    shareLink.select();
+    document.execCommand("copy");
+  }
+  copyBtn.textContent = "Copied";
+  setTimeout(() => { copyBtn.textContent = "Copy link"; }, 1600);
+});
+</script>
+</body>
+</html>
