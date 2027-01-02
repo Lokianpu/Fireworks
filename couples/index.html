@@ -5,36 +5,39 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fireworks — Couples</title>
 <meta name="description" content="Fireworks in the night sky for couples.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Fireworks">
+<meta property="og:title" content="Fireworks — Couples">
+<meta property="og:description" content="Fireworks in the night sky for couples.">
+<meta property="og:image" content="/resources/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="New Year Fireworks">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fireworks — Couples">
+<meta name="twitter:description" content="Fireworks in the night sky for couples.">
+<meta name="twitter:image" content="/resources/og-image.png">
+<link rel="icon" type="image/svg+xml" href="/resources/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Figtree:wght@400;600&family=Pixelify+Sans:wght@400;600&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Figtree:wght@400;600&family=Pixelify+Sans:wght@600&display=block">
 <link rel="stylesheet" href="../styles.css">
 </head>
 <body class="locked">
-<canvas id="c"></canvas>
-<p class="msg" id="msg"></p>
-<div class="countdown" id="countdown"></div>
-<div class="gate" id="gate">
-  <div class="gate-count" id="gateCount"></div>
-  <div class="gate-text">Show starts at 12:00 AM, January 1, 2027</div>
-  <div class="gate-hint" id="gateHint">tap for sound</div>
-</div>
-<div class="sound-hint" id="soundHint">tap for sound</div>
+<button class="mute-btn" id="muteBtn" type="button" aria-label="Mute sound" aria-pressed="false"><span class="mute-icon" aria-hidden="true"></span></button>
+<main>
+  <h1 class="sr-only">New Year fireworks for couples</h1>
+  <canvas id="c"></canvas>
+  <p class="msg" id="msg"></p>
+  <div class="countdown" id="countdown"></div>
+  <div class="gate" id="gate">
+    <div class="gate-count" id="gateCount"></div>
+    <div class="gate-text">Show starts at 12:00 AM, January 1, 2027</div>
+  </div>
+</main>
 <p class="watermark">Made by LOKI</p>
 <script src="../songs.js"></script>
-<script>
-window.SHOW_CONFIG = {
-  type: "couples",
-  hue: 340,
-  finale: "heart",
-  captions: [
-    "Happy New Year My Love",
-    "Thank you for being a part of 2026",
-    "I hope our love lasts onwards",
-    "I love you so much!"
-  ]
-};
-</script>
+<script src="config.js"></script>
 <script src="../lobby.js"></script>
 <script src="../show.js"></script>
 </body>

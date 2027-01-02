@@ -21,20 +21,22 @@ const CAPTION_TIME = (CAPTION_HOLD + CAPTION_FADE * 2) / 1000;
 const CAPTION_FADE_OUT_AT = (CAPTION_HOLD + CAPTION_FADE) / 1000;
 const CAPTIONS_TOTAL = CAPTION_TIME * CAPTIONS.length;
 const FIREWORK_AT = 5.14;                      // "Happy New Year!" starts in countdown audio
-const COUNTDOWN_LEN = 9.038;                   // countdown audio length, seconds
+const COUNTDOWN_LEN = 9;                       // countdown audio length, seconds
 const MIDNIGHT = new Date(2027, 0, 1, 0, 0, 0, 0).getTime(); // 12:00 AM January 1, 2027 in visitor's local time
 const UNLOCK_AT = MIDNIGHT - FIREWORK_AT * 1000; // start countdown so "Happy New Year!" lands on midnight
 const CAPTIONS_AT = COUNTDOWN_LEN - FIREWORK_AT; // seconds after midnight when the cheer ends
 const COUNTDOWN_MARKS = [[.316, "5"], [1.328, "4"], [2.324, "3"], [3.324, "2"], [4.211, "1"]];
 
 const $ = id => document.getElementById(id);
-const cv = $("c"), g = cv.getContext("2d"), msgEl = $("msg"), countdownEl = $("countdown"), soundHint = $("soundHint"), gateEl = $("gate"), gateCountEl = $("gateCount"), gateHint = $("gateHint");
+const cv = $("c"), g = cv.getContext("2d"), msgEl = $("msg"), countdownEl = $("countdown"), gateEl = $("gate"), gateCountEl = $("gateCount");
 const fire = document.createElement("canvas"), f = fire.getContext("2d");
 let W, H, D, S, base, sky = [], city, rockets = [], sparks = [], smoke = [], flashes = [];
 let launches = 0, lastT = 0, t0 = 0, nextBurst = 0, nextMini = 0, captionIdx = -1, finaleStarted = false, heartFired = false;
 let showStart = 0, captionsAt = null, unlocked = false, lateUnlock = false, countdownStarted = false, audioInit = false;
 const R = Math.random;
+const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 const hueAt = k => ((CONFIG.hue + k) % 360 + 360) % 360;
+const mutedNow = () => !!(window.fireworksMute && window.fireworksMute.isMuted());
 
 // ---- glow sprites, one per hue (white-hot core, coloured halo) ----
 const sprites = {};
@@ -81,25 +83,25 @@ function resize(){
   D = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; S = Math.min(1.4, Math.max(.6, H / 700));
   base = H * .865;
   cv.width = fire.width = W * D; cv.height = fire.height = H * D;
-  sky = Array.from({length: 150}, () => ({ x: R() * W, y: R() * base * .9, r: R() ** 3 * 1.6 + .4, tw: R() * 6, sp: .5 + R() * 1.5 }));
+  sky = Array.from({length: REDUCED_MOTION ? 60 : 150}, () => ({ x: R() * W, y: R() * base * .9, r: R() ** 3 * 1.6 + .4, tw: R() * 6, sp: .5 + R() * 1.5 }));
   city = skyline();
 }
 
 // ---- sound ----
 const SOUNDS = {
-  launchShort: ASSET_BASE + "sounds/far_launch_whistle_short.mp3",
-  launchSoft: ASSET_BASE + "sounds/far_launch_whistle_soft.mp3",
-  burstBalloon: ASSET_BASE + "sounds/far_burst_balloon.mp3",
-  burstPopcorn: ASSET_BASE + "sounds/far_burst_popcorn.mp3",
-  burstSnap: ASSET_BASE + "sounds/far_burst_snap.mp3"
+  launchShort: ASSET_BASE + "resources/sounds/far_launch_whistle_short.mp3",
+  launchSoft: ASSET_BASE + "resources/sounds/far_launch_whistle_soft.mp3",
+  burstBalloon: ASSET_BASE + "resources/sounds/far_burst_balloon.mp3",
+  burstPopcorn: ASSET_BASE + "resources/sounds/far_burst_popcorn.mp3",
+  burstSnap: ASSET_BASE + "resources/sounds/far_burst_snap.mp3"
 };
 const soundPools = {}, soundCursor = {};
 const library = (window.SONG_LIBRARY && SONG_LIBRARY[SHOW_CONFIG.type]) || [];
 const songNo = parseInt(url.get("song") || "1", 10) || 1;
 const selectedSong = library[Math.max(0, Math.min(library.length - 1, songNo - 1))];
 const musicSrc = selectedSong
-  ? new URL((SHOW_CONFIG.type || "couples") + "/" + selectedSong.file, ASSET_BASE).href
-  : ASSET_BASE + "couples/YTSave.to_YouTube_Media_irksXZUwAb4_Blinding-Sights-Left-Me-Cold-in-the-Night_008_256k.m4a";
+  ? new URL("resources/" + (SHOW_CONFIG.type || "couples") + "/" + selectedSong.file, ASSET_BASE).href
+  : ASSET_BASE + "resources/couples/YTSave.to_YouTube_Media_irksXZUwAb4_Blinding-Sights-Left-Me-Cold-in-the-Night_008_256k.m4a";
 const musicStart = selectedSong ? (selectedSong.start || 0) : 0;
 const music = new Audio(musicSrc);
 music.loop = true;
@@ -108,9 +110,22 @@ music.volume = .3;
 music.addEventListener("loadedmetadata", () => {
   if (!music.paused && musicStart && Math.abs(music.currentTime - musicStart) > 1) try { music.currentTime = musicStart; } catch (e) {}
 });
-const countdown = new Audio(ASSET_BASE + "sounds/new_year_countdown_9s.mp3");
+const countdown = new Audio(ASSET_BASE + "resources/sounds/new_year_countdown_9s.mp3");
 countdown.preload = "auto";
 countdown.volume = .85;
+let countdownAutoplayMuted = false;
+
+function syncCountdownMute(){
+  countdown.muted = mutedNow() || countdownAutoplayMuted;
+}
+
+function applyMute(){
+  const m = mutedNow();
+  music.muted = m;
+  syncCountdownMute();
+  for (const pool of Object.values(soundPools)) for (const a of pool) a.muted = m;
+}
+if (window.fireworksMute) window.fireworksMute.onChange(applyMute);
 
 function startMusic(){
   if (music.paused && musicStart) {
@@ -127,10 +142,11 @@ function startCountdown(){
   try { countdown.currentTime = Math.min(off, COUNTDOWN_LEN - .05); } catch (e) {}
   const p = countdown.play();
   if (p && p.then) p.then(() => {
-    countdown.muted = false;
-    soundHint.classList.add("hide");
+    countdownAutoplayMuted = false;
+    syncCountdownMute();
   }).catch(() => {
-    countdown.muted = true;
+    countdownAutoplayMuted = true;
+    syncCountdownMute();
     const q = countdown.play();
     if (q && q.catch) q.catch(() => {});
   });
@@ -143,6 +159,7 @@ function initAudio(){
     soundPools[file] = Array.from({length: 4}, () => {
       const a = new Audio(file);
       a.preload = "auto";
+      a.muted = mutedNow();
       return a;
     });
   }
@@ -152,21 +169,20 @@ function initAudio(){
       if (!a.paused) continue;
       a.muted = true;
       const p = a.play();
-      if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
-      else { a.pause(); a.currentTime = 0; a.muted = false; }
+      if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = mutedNow(); }).catch(() => { a.muted = mutedNow(); });
+      else { a.pause(); a.currentTime = 0; a.muted = mutedNow(); }
     }
-    gateHint.classList.add("hide");
     if (countdownStarted){
       events.forEach(ev => removeEventListener(ev, unlock));
-      countdown.muted = false;
+      countdownAutoplayMuted = false;
+      syncCountdownMute();
       const p = countdown.play();
       if (p && p.catch) p.catch(() => {});
-      soundHint.classList.add("hide");
     } else {
       countdown.muted = true;
       const p = countdown.play();
-      if (p && p.then) p.then(() => { countdown.pause(); countdown.currentTime = 0; countdown.muted = false; }).catch(() => { countdown.muted = false; });
-      else { countdown.pause(); countdown.currentTime = 0; countdown.muted = false; }
+      if (p && p.then) p.then(() => { countdown.pause(); countdown.currentTime = 0; syncCountdownMute(); }).catch(() => { syncCountdownMute(); });
+      else { countdown.pause(); countdown.currentTime = 0; syncCountdownMute(); }
     }
     if (showStart && music.paused) startMusic();
   };
@@ -226,10 +242,12 @@ function burst(r){
     for (const [name, mul] of (BURST_SOUNDS[kind] || BURST_SOUNDS.peony)) playSound(SOUNDS[name], .24 * mul);
   }
   if (!mini){
-    flashes.push({ x, y, h: h0, age: 0 });
+    if (!REDUCED_MOTION) flashes.push({ x, y, h: h0, age: 0 });
     for (let i = 0; i < 7; i++) smoke.push({ x: x + (R() - .5) * 120 * sz, y: y + (R() - .5) * 90 * sz, r: (40 + R() * 50) * sz, h: h0, age: 0, life: 6 + R() * 3, vx: 6 + R() * 6, vy: -2 - R() * 3 });
   }
-  const add = (n, speed, o) => { for (let i = 0; i < n; i++){
+  const add = (n, speed, o) => {
+    if (REDUCED_MOTION) n = Math.max(16, Math.round(n * .35));
+    for (let i = 0; i < n; i++){
     let a = R() * Math.PI * 2, sp = speed * sz;
     if (o.ring){ a = i / n * Math.PI * 2; sp *= .97 + R() * .06; }
     else { const u = R() * 2 - 1; sp *= Math.sqrt(1 - u * u) * .35 + .65 + R() * .05; }   // a 3D shell seen from the side
@@ -275,7 +293,7 @@ function burst(r){
 // ---- the show: intro salvo, captions, then rapid finale ----
 function rapidSalvo(t, slower){
   if (t >= nextBurst){
-    nextBurst = t + (slower ? .45 + R() * .25 : .16 + R() * .08);
+    nextBurst = t + (REDUCED_MOTION ? (slower ? 1.2 : .8) : (slower ? .45 + R() * .25 : .16 + R() * .08));
     launch(W * (.15 + R() * .7), H * (.12 + R() * .4), TYPES[launches++ % TYPES.length]);
   }
 }
@@ -285,7 +303,7 @@ function updateShow(st){
     rapidSalvo(st);
     if (st >= CAPTIONS_AT){
       captionsAt = st;
-      nextMini = st + .7;
+      nextMini = st + (REDUCED_MOTION ? 1.2 : .7);
     }
     return;
   }
@@ -305,7 +323,7 @@ function updateShow(st){
     }
     if (slot >= CAPTION_FADE_OUT_AT) msgEl.classList.remove("show");
     if (st >= nextMini && !(lastCaption && slot >= 2.8)){         // 3–4 gentle bursts per second during captions
-      nextMini = st + .25 + R() * .08;
+      nextMini = st + (REDUCED_MOTION ? .8 : .25 + R() * .08);
       launch(W * (.18 + R() * .64), H * (.1 + R() * .22), MINI_TYPES[launches++ % MINI_TYPES.length], true);
     }
     return;
@@ -387,14 +405,14 @@ function frame(ms){
     p.vx *= d; p.vy = p.vy * d + p.g * dt;
     p.x += p.vx * dt; p.y += p.vy * dt;
     if (p.age >= p.life){
-      if (p.crackle) for (let k = 0; k < 2; k++) nextSparks.push({ x: p.x, y: p.y, px: p.x, py: p.y, vx: (R() - .5) * 90, vy: (R() - .5) * 90, age: 0, life: .12 + R() * .12, h: 50, sat: 0, drag: 4, g: 0, size: 9, tail: 0 });
+      if (p.crackle && !REDUCED_MOTION) for (let k = 0; k < 2; k++) nextSparks.push({ x: p.x, y: p.y, px: p.x, py: p.y, vx: (R() - .5) * 90, vy: (R() - .5) * 90, age: 0, life: .12 + R() * .12, h: 50, sat: 0, drag: 4, g: 0, size: 9, tail: 0 });
       continue;
     }
     nextSparks.push(p);
     // colour: white-hot at first, then its own colour, then a dim red ember that flickers out
     const k = p.age / p.life;
     let a = k < .7 ? 1 : 1 - (k - .7) / .3;
-    if (k > .55 && R() < (k - .5) * .9) a *= .15;                 // flicker
+    if (!REDUCED_MOTION && k > .55 && R() < (k - .5) * .9) a *= .15; // flicker
     const hue = p.h - k * 18 * (p.sat ? 1 : 0);
     const spr = sprite(hue < 0 ? hue + 360 : hue, p.sat), s = p.size * S * (1 - k * .45);
     const dist = Math.hypot(p.x - p.px, p.y - p.py), n = Math.min(4, 1 + dist / (s * .45) | 0);
@@ -411,7 +429,7 @@ function frame(ms){
   const bg = g.createLinearGradient(0, 0, 0, base);
   bg.addColorStop(0, "#03040B"); bg.addColorStop(.55, "#0A0D24"); bg.addColorStop(.88, "#1C1530"); bg.addColorStop(1, "#3A2234");
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  for (const s of sky){ g.globalAlpha = .25 + .3 * Math.sin(t * s.sp + s.tw); g.fillStyle = "#DDE4FF"; g.fillRect(s.x, s.y, s.r, s.r); }
+  for (const s of sky){ g.globalAlpha = REDUCED_MOTION ? .4 : .25 + .3 * Math.sin(t * s.sp + s.tw); g.fillStyle = "#DDE4FF"; g.fillRect(s.x, s.y, s.r, s.r); }
 
   g.globalCompositeOperation = "lighter";
   flashes = flashes.filter(fl => {                                // each burst lights up the sky for a moment
@@ -438,7 +456,7 @@ function frame(ms){
   // river: the sky reflected in slow ripples
   const wy = base * D, wh = (H - base) * D;
   for (let y = 0; y < wh; y += 2 * D){
-    const src = wy - 2 - y * 1.25, off = Math.sin(y * .09 + t * 2.2) * (1.5 + y * .03) * D;
+    const src = wy - 2 - y * 1.25, off = REDUCED_MOTION ? 0 : Math.sin(y * .09 + t * 2.2) * (1.5 + y * .03) * D;
     g.drawImage(cv, 0, src, cv.width, 2 * D, off, wy + y, cv.width, 2 * D);
   }
   g.setTransform(D, 0, 0, D, 0, 0);

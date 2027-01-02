@@ -3,7 +3,7 @@
   const TARGET = 0.08;                          // quiet lobby background level
   const FADE_IN_MS = 1600;
   const FADE_OUT_MS = 2000;
-  const audio = new Audio(BASE + "bg_music.m4a");
+  const audio = new Audio(BASE + "resources/bg_music.m4a");
   audio.loop = true;
   audio.preload = "auto";
   audio.volume = 0;
@@ -14,16 +14,38 @@
   const STOP_AT = COUNTDOWN_AT - 10000;          // fade ends 10s before crowd countdown
   const events = ["pointerdown", "keydown", "touchstart", "click"];
 
-  let started = false, suspended = false, finished = false, fadeTimer = null, gateTimer = null;
+  let started = false, suspended = false, finished = false, muted = false, fadeTimer = null, gateTimer = null;
+  const muteSubscribers = new Set();
 
-  const showHint = () => {
-    const hint = document.getElementById("lobbyHint");
-    if (hint) hint.classList.remove("hide");
+  function syncMuteButton(){
+    const btn = document.getElementById("muteBtn");
+    if (!btn) return;
+    btn.classList.toggle("muted", muted);
+    btn.setAttribute("aria-pressed", String(muted));
+    btn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+  }
+
+  function setMuted(value){
+    muted = !!value;
+    try { audio.muted = muted; } catch (e) {}
+    muteSubscribers.forEach(fn => { try { fn(muted); } catch (e) {} });
+    syncMuteButton();
+  }
+
+  window.fireworksMute = {
+    isMuted: () => muted,
+    set: setMuted,
+    toggle: () => setMuted(!muted),
+    onChange(fn){ muteSubscribers.add(fn); }
   };
-  const hideHint = () => {
-    const hint = document.getElementById("lobbyHint");
-    if (hint) hint.classList.add("hide");
-  };
+
+  document.addEventListener("click", e => {
+    const btn = e.target.closest && e.target.closest("#muteBtn");
+    if (!btn) return;
+    e.preventDefault();
+    setMuted(!muted);
+  });
+  syncMuteButton();
 
   function clearFade(){
     if (fadeTimer){ clearInterval(fadeTimer); fadeTimer = null; }
@@ -63,16 +85,13 @@
         return;
       }
       removeGestures();
-      hideHint();
       fadeTo(TARGET, FADE_IN_MS);
     }).catch(() => {
       started = false;
       try { audio.pause(); } catch (e) {}
-      if (!suspended) showHint();
     });
     else {
       removeGestures();
-      hideHint();
       fadeTo(TARGET, FADE_IN_MS);
     }
   }
@@ -136,11 +155,6 @@
   const isPickUrl = url => url.origin === rootUrl.origin && url.pathname === pickPath;
   let navId = 0;
 
-  function updateHint(){
-    if (started && !finished) hideHint();
-    else showHint();
-  }
-
   function applyPage(doc, url){
     document.title = doc.title;
     document.body.className = doc.body.className;
@@ -150,11 +164,10 @@
       nodes.push(document.importNode(child, true));
     }
     document.body.replaceChildren(...nodes);
+    syncMuteButton();
     if (isPickUrl(url)){
       if (window.initPicker) window.initPicker();
       else location.reload();
-    } else {
-      updateHint();
     }
     window.scrollTo(0, 0);
   }

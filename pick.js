@@ -21,21 +21,25 @@
     const openLink = document.getElementById("openLink");
     const copyBtn = document.getElementById("copyBtn");
     const audio = new Audio();
-    let playing = -1, selected = -1, playToken = 0, copyTimer = null;
+    let playing = -1, playToken = 0, copyTimer = null;
     const cards = [];
 
     const pauseBg = () => { if (window.lobbyMusic) window.lobbyMusic.pause(); };
     const resumeBg = () => { if (window.lobbyMusic) window.lobbyMusic.resume(); };
+    const labelButton = (btn, text, title) => {
+      btn.textContent = text;
+      btn.setAttribute("aria-label", text + " " + title);
+    };
 
     function stop(){
       playToken++;
       audio.pause(); audio.currentTime = 0;
-      if (playing >= 0) cards[playing].playBtn.textContent = "Play";
+      if (playing >= 0) labelButton(cards[playing].playBtn, "Play", cards[playing].title);
       playing = -1;
       resumeBg();
     }
     const onEnded = () => {
-      if (playing >= 0) cards[playing].playBtn.textContent = "Play";
+      if (playing >= 0) labelButton(cards[playing].playBtn, "Play", cards[playing].title);
       playing = -1;
       resumeBg();
     };
@@ -50,29 +54,32 @@
           <button class="btn" type="button" data-act="play">Play</button>
           <button class="btn" type="button" data-act="select">Select</button>
         </div>`;
-      card.querySelector(".song-title").textContent = song.title;
+      const title = song.title;
+      card.querySelector(".song-title").textContent = title;
       const playBtn = card.querySelector('[data-act="play"]');
       const selectBtn = card.querySelector('[data-act="select"]');
-      cards[i] = { card, playBtn, selectBtn };
+      cards[i] = { card, playBtn, selectBtn, title };
+      labelButton(playBtn, "Play", title);
+      labelButton(selectBtn, "Select", title);
 
       playBtn.addEventListener("click", () => {
         if (playing === i){ stop(); return; }
-        if (playing >= 0) cards[playing].playBtn.textContent = "Play";
+        if (playing >= 0) labelButton(cards[playing].playBtn, "Play", cards[playing].title);
         const token = ++playToken;
         const startAt = song.start || 0;
-        audio.src = new URL(type + "/" + song.file, location.href).href;
+        audio.src = new URL("resources/" + type + "/" + song.file, location.href).href;
         try { audio.currentTime = startAt; } catch (e) {}
         audio.addEventListener("loadedmetadata", () => {
           if (token !== playToken) return;
           if (Math.abs(audio.currentTime - startAt) > .5) try { audio.currentTime = startAt; } catch (e) {}
         }, { once: true });
         playing = i;
-        playBtn.textContent = "Pause";
+        labelButton(playBtn, "Pause", title);
         pauseBg();
         const p = audio.play();
         if (p && p.catch) p.catch(() => {
           if (token === playToken){
-            playBtn.textContent = "Play";
+            labelButton(playBtn, "Play", title);
             playing = -1;
             resumeBg();
           }
@@ -81,16 +88,16 @@
 
       selectBtn.addEventListener("click", () => {
         stop();
-        selected = i;
         cards.forEach((c, j) => {
           c.card.classList.toggle("selected", j === i);
-          c.selectBtn.textContent = j === i ? "Selected" : "Select";
+          labelButton(c.selectBtn, j === i ? "Selected" : "Select", c.title);
         });
         const link = new URL(type + "/?song=" + (i + 1), location.href).href;
         shareLink.value = link;
         openLink.href = link;
         shareEl.hidden = false;
-        shareEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        shareEl.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
       });
 
       listEl.appendChild(card);
